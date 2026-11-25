@@ -6,9 +6,11 @@ services:
     ports:
       - 8080:8082
     environment:
-      - DATABASE_URL=jdbc:postgresql://java_db:5432/postgres
-      - DATABASE_USERNAME=postgres
-      - DATABASE_PASSWORD=postgres
+      - PROD_DB_HOST=java_db
+      - PROD_DB_PORT=5432
+      - PROD_DB_NAME=postgres
+      - PROD_DB_USERNAME=postgres
+      - PROD_DB_PASSWORD=postgres
     depends_on:
       - java_db
   java_db:
@@ -17,6 +19,6 @@ services:
     ports:
       - 5432:5432
     environment:
-      POTGRES_USER: posrtgres
+      POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
       POSTGRES_DB: postgres

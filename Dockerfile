@@ -12,16 +12,16 @@ COPY mvnw .
 COPY pom.xml .
 
 # empaqueta solo dependencias, omite Test porque no conienten aun la carpeta src
-RUN ./mvnw clean package -Dmaven.test.skip -Dmaven.main.skip -Dspring-boot.repackage.skip
+RUN ./mvnw -Ppostgresql clean package -Dmaven.test.skip -Dmaven.main.skip -Dspring-boot.repackage.skip
 
 # Copiar código fuente
 COPY src src
 
 # Ejecutar Maven para compilar y empaquetar
-RUN ./mvnw clean package
+RUN ./mvnw -Ppostgresql clean package
 
 # Etapa 2: Ejecución de la aplicación
-FROM eclipse-temurin:21-jdk-alpine
+FROM eclipse-temurin:21-jre-alpine
 
 WORKDIR /app
 

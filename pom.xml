@@ -122,6 +122,13 @@
 				<activatedProperties>postgresql</activatedProperties>
 			</properties>
 			<dependencies>
+				<!-- Algunas pruebas activan explícitamente el perfil Spring "h2". -->
+				<dependency>
+					<groupId>com.h2database</groupId>
+					<artifactId>h2</artifactId>
+					<version>2.2.224</version>
+					<scope>test</scope>
+				</dependency>
 				<dependency>
 					<groupId>org.postgresql</groupId>
 					<artifactId>postgresql</artifactId>
