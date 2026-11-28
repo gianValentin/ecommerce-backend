@@ -35,6 +35,7 @@ import com.app.core.exception.CECartException;
 import com.app.core.repository.CartRepository;
 import com.app.core.security.entity.Role;
 import com.app.core.service.impl.DefaultOrderService;
+import com.app.core.service.InventoryService;
 
 @SpringBootTest
 public class DefaultOrderServiceTest {
@@ -54,6 +55,9 @@ public class DefaultOrderServiceTest {
 	@MockBean
 	private NotificationService notificationService;
 
+	@MockBean
+	private InventoryService inventoryService;
+
 	private UserModel userSession;
 	private CartModel cartWithEntries;
 
@@ -68,7 +72,11 @@ public class DefaultOrderServiceTest {
 				.id(UUID.randomUUID())
 				.user(userSession)
 				.build();
-		cartWithEntries.addEntry(EntryModel.builder().id(1L).build());
+		cartWithEntries.addEntry(EntryModel.builder()
+				.id(1L)
+				.product(com.app.core.entity.model.ProductModel.builder().id(1L).build())
+				.amount(1)
+				.build());
 	}
 
 	@Test
@@ -127,6 +135,7 @@ public class DefaultOrderServiceTest {
 
 		assertNotNull(result);
 		Mockito.verify(cartRepository).save(cartWithEntries);
+		Mockito.verify(inventoryService).deductForOrder(savedOrder);
 		Mockito.verify(notificationService).notifyOrderGenerated(savedOrder);
 	}
 

@@ -36,6 +36,7 @@ final class SecurityAuthorizationRules {
 			authorize.requestMatchers(GET, "/api/v1/categories/**").permitAll();
 			authorize.requestMatchers(GET, "/api/v1/user/session").permitAll();
 
+			authorize.requestMatchers("/api/v1/inventory/**").hasRole("ADMIN");
 			authorize.requestMatchers(GET, "/api/v1/menus/**").hasRole("ADMIN");
 			authorize.requestMatchers(POST, "/api/v1/product/**").hasRole("ADMIN");
 			authorize.requestMatchers(PUT, "/api/v1/product/**").hasRole("ADMIN");

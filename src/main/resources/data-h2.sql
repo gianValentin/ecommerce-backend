@@ -270,3 +270,8 @@ WHERE NOT EXISTS (
     SELECT 1 FROM image existing_image
     WHERE existing_image.images_id = seeded_product.id
 );
+
+INSERT INTO warehouse (code, name, active)
+SELECT seed.code, seed.name, TRUE
+FROM (VALUES ('MAIN', 'Main warehouse')) AS seed(code, name)
+WHERE NOT EXISTS (SELECT 1 FROM warehouse existing_warehouse WHERE existing_warehouse.code = seed.code);

@@ -67,4 +67,13 @@ public class ControllerAdvice {
 		ErrorDto error = ErrorDto.builder().code(exception.getCode()).message(exception.getMessage()).build();
 		return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(error);
 	}
+
+	@ExceptionHandler(InsufficientStockException.class)
+	public ResponseEntity<ErrorDto> insufficientStockHandler(InsufficientStockException exception) {
+		ErrorDto error = ErrorDto.builder()
+				.code(HttpStatus.CONFLICT.toString())
+				.message(exception.getMessage())
+				.build();
+		return ResponseEntity.status(HttpStatus.CONFLICT).body(error);
+	}
 }

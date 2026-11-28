@@ -1,7 +1,9 @@
 package com.app.core.service.impl;
 
 import java.text.MessageFormat;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 import org.apache.commons.lang3.ObjectUtils;
@@ -20,6 +22,7 @@ import com.app.core.entity.model.ProductModel;
 import com.app.core.exception.CJNotFoundException;
 import com.app.core.repository.CategoryRepository;
 import com.app.core.repository.ProductRepository;
+import com.app.core.repository.ProductStockRepository;
 import com.app.core.service.ProductService;
 import com.app.core.utils.CustomCodeException;
 
@@ -34,6 +37,7 @@ public class DefaultProductService implements ProductService {
 	private final ProductRepository productRepository;
 	private final CategoryRepository categoryRepository;
 	private final ModelMapper modelMapper;
+	private final ProductStockRepository productStockRepository;
 	
 	@Override
 	@Transactional(readOnly = true)
@@ -49,7 +53,8 @@ public class DefaultProductService implements ProductService {
 			}
 			products = productRepository.findProductsByCategoryIds(categoryIds, pageable);
 		}
-		return  products.map(product -> modelMapper.map(product, ResponseProductDTO.class));		
+		Map<Long, Long> availableStock = getAvailableStock(products.getContent());
+		return products.map(product -> mapProduct(product, availableStock.getOrDefault(product.getId(), 0L)));
 	}
 	
 	@Override
@@ -65,14 +70,17 @@ public class DefaultProductService implements ProductService {
 			}
 			products = productRepository.findProductsByCategoryIds(categoryIds);
 		}
-		return  products.stream().map(product -> modelMapper.map(product, ResponseProductDTO.class)).collect(Collectors.toList());		
+		Map<Long, Long> availableStock = getAvailableStock(products);
+		return products.stream()
+				.map(product -> mapProduct(product, availableStock.getOrDefault(product.getId(), 0L)))
+				.collect(Collectors.toList());
 	}
 	
 	@Override
 	@Transactional(readOnly = true)
 	public ResponseProductDTO findById(Long id) {		
 		ProductModel productFound = productRepository.findById(id).orElseThrow(() -> new CJNotFoundException(CustomCodeException.CODE_404, MessageFormat.format("Product with id [{0}] not Found", id)));
-		return modelMapper.map(productFound, ResponseProductDTO.class);
+		return mapProduct(productFound);
 	}	
 
 	@Override
@@ -94,7 +102,7 @@ public class DefaultProductService implements ProductService {
 		}		
 		ProductModel productDb = productRepository.save(productModel);
 		
-		return modelMapper.map(productDb, ResponseProductDTO.class);
+		return mapProduct(productDb);
 	}
 	
 	@Override
@@ -118,7 +126,28 @@ public class DefaultProductService implements ProductService {
 		
 		ProductModel productDb = productRepository.save(productFound);
 		
-		return modelMapper.map(productDb, ResponseProductDTO.class);
+		return mapProduct(productDb);
+	}
+
+	private ResponseProductDTO mapProduct(ProductModel product) {
+		return mapProduct(product, productStockRepository.sumQuantityByProductId(product.getId()));
+	}
+
+	private ResponseProductDTO mapProduct(ProductModel product, Long availableStock) {
+		ResponseProductDTO response = modelMapper.map(product, ResponseProductDTO.class);
+		response.setAvailableStock(availableStock == null ? 0L : availableStock);
+		return response;
+	}
+
+	private Map<Long, Long> getAvailableStock(Collection<ProductModel> products) {
+		if (products.isEmpty()) {
+			return Map.of();
+		}
+		List<Long> productIds = products.stream().map(ProductModel::getId).toList();
+		return productStockRepository.sumQuantitiesByProductIds(productIds).stream()
+				.collect(Collectors.toMap(
+						ProductStockRepository.ProductStockSummary::getProductId,
+						ProductStockRepository.ProductStockSummary::getQuantity));
 	}
 	
 	private void setImages(final ProductModel source, ProductModel target) {

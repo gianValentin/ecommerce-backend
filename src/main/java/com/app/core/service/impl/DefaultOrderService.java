@@ -23,6 +23,7 @@ import com.app.core.exception.CJNotFoundException;
 import com.app.core.repository.CartRepository;
 import com.app.core.security.entity.Role;
 import com.app.core.service.NotificationService;
+import com.app.core.service.InventoryService;
 import com.app.core.service.OrderService;
 import com.app.core.service.UserService;
 import com.app.core.utils.Constant;
@@ -40,6 +41,7 @@ public class DefaultOrderService implements OrderService {
 	private final UserService userService;
 	private final ModelMapper modelMapper;
 	private final NotificationService notificationService;
+	private final InventoryService inventoryService;
 
 
 	@Override
@@ -101,6 +103,7 @@ public class DefaultOrderService implements OrderService {
 	}
 
 	@Override
+	@Transactional(readOnly = true)
 	public ResponseCartDTO getById(String id) {
 		
 		if( !Pattern.compile(Constant.UUID_REGEX).matcher(id).matches()) {
@@ -117,6 +120,7 @@ public class DefaultOrderService implements OrderService {
 	}
 	
 	@Override
+	@Transactional
 	public CartModel placeOrder() {
 		
 		if(userService.isAnonymousSession()) {			
@@ -137,8 +141,9 @@ public class DefaultOrderService implements OrderService {
 		cartSession.setType(CType.ORDER);
 		
 		CartModel orderGenerate = cartRepository.save(cartSession);
+		inventoryService.deductForOrder(orderGenerate);
 		notificationService.notifyOrderGenerated(orderGenerate);
-		log.info("[Commerce]: order generated from shopping cart with id "+orderGenerate.getId());
+        log.info("[Commerce]: order generated from shopping cart with id {}", orderGenerate.getId());
 		return  orderGenerate;
 	}	
 

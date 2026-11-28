@@ -20,4 +20,5 @@ public class ResponseProductDTO {
 	private ResponseCategoryDTO category;
 	private ResponsePriceDTO price;
 	private Set<ResponseImageDTO> images;
+	private Long availableStock;
 }

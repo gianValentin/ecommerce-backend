@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -30,6 +31,7 @@ import com.app.core.entity.model.ProductModel;
 import com.app.core.exception.CJNotFoundException;
 import com.app.core.repository.ProductRepository;
 import com.app.core.repository.CategoryRepository;
+import com.app.core.repository.ProductStockRepository;
 import com.app.core.service.impl.DefaultProductService;
 
 public class DefaultProductServiceTest {
@@ -40,6 +42,7 @@ public class DefaultProductServiceTest {
 	private ProductRepository productRepository;
 	private CategoryRepository categoryRepository;
 	private ModelMapper modelMapper;
+	private ProductStockRepository productStockRepository;
 	private DefaultProductService productService;
 
 	private ProductModel productModel;
@@ -50,7 +53,8 @@ public class DefaultProductServiceTest {
 		productRepository = mock(ProductRepository.class);
 		categoryRepository = mock(CategoryRepository.class);
 		modelMapper = mock(ModelMapper.class);
-		productService = new DefaultProductService(productRepository, categoryRepository, modelMapper);
+		productStockRepository = mock(ProductStockRepository.class);
+		productService = new DefaultProductService(productRepository, categoryRepository, modelMapper, productStockRepository);
 
 		productModel = ProductModel.builder().id(1L).code(PRODUCT_CODE).name("Laptop").build();
 		responseProductDTO = new ResponseProductDTO();
@@ -65,10 +69,23 @@ public class DefaultProductServiceTest {
 		Pageable pageable = PageRequest.of(0, 10);
 		Mockito.when(productRepository.findAll(pageable)).thenReturn(new PageImpl<>(List.of(productModel)));
 		Mockito.when(modelMapper.map(productModel, ResponseProductDTO.class)).thenReturn(responseProductDTO);
+		when(productStockRepository.sumQuantitiesByProductIds(List.of(productModel.getId())))
+				.thenReturn(List.of(new ProductStockRepository.ProductStockSummary() {
+					@Override
+					public Long getProductId() {
+						return productModel.getId();
+					}
+
+					@Override
+					public Long getQuantity() {
+						return 12L;
+					}
+				}));
 
 		Page<ResponseProductDTO> result = productService.getAll(null, pageable);
 
 		assertEquals(1, result.getTotalElements());
+		assertEquals(12L, result.getContent().get(0).getAvailableStock());
 	}
 
 	@Test

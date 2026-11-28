@@ -50,4 +50,24 @@ class SecurityAuthorizationTest {
 		mockMvc.perform(get("/api/v1/menus"))
 				.andExpect(status().isOk());
 	}
+
+	@Test
+	void anonymousRequestCannotReadInventory() throws Exception {
+		mockMvc.perform(get("/api/v1/inventory/warehouses"))
+				.andExpect(status().isUnauthorized());
+	}
+
+	@Test
+	@WithMockUser(roles = "USER")
+	void regularUserCannotReadInventory() throws Exception {
+		mockMvc.perform(get("/api/v1/inventory/warehouses"))
+				.andExpect(status().isForbidden());
+	}
+
+	@Test
+	@WithMockUser(roles = "ADMIN")
+	void administratorCanReadInventory() throws Exception {
+		mockMvc.perform(get("/api/v1/inventory/warehouses"))
+				.andExpect(status().isOk());
+	}
 }
