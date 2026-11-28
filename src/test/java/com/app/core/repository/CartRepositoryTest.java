@@ -121,6 +121,103 @@ public class CartRepositoryTest {
 	}
 
 	@Test
+	@DisplayName("Find order carts across users and filter by type and role")
+	public void findCartsByCTypeAndUserRoleCaseFoundAsListAndPage() {
+		UserModel anotherRegisteredUser = testEntityManager.persist(UserModel.builder()
+				.username("registered-" + UUID.randomUUID())
+				.firstname("another")
+				.role(Role.USER)
+				.build());
+		CartModel firstOrder = testEntityManager.persist(CartModel.builder()
+				.user(registeredUser)
+				.type(CType.ORDER)
+				.build());
+		CartModel secondOrder = testEntityManager.persist(CartModel.builder()
+				.user(anotherRegisteredUser)
+				.type(CType.ORDER)
+				.build());
+		testEntityManager.persist(CartModel.builder()
+				.user(anonymousUser)
+				.type(CType.ORDER)
+				.build());
+		testEntityManager.flush();
+
+		List<CartModel> orders = cartRepository.findCartsByCTypeAndUserRole(CType.ORDER, Role.USER);
+		Page<CartModel> orderPage = cartRepository.findCartsByCTypeAndUserRole(
+				CType.ORDER, Role.USER, PageRequest.of(0, 1));
+
+		assertThat(orders).extracting(CartModel::getId)
+				.containsExactlyInAnyOrder(firstOrder.getId(), secondOrder.getId());
+		assertThat(orderPage.getTotalElements()).isEqualTo(2);
+		assertThat(orderPage.getContent()).hasSize(1);
+		assertThat(orderPage.getContent().get(0).getType()).isEqualTo(CType.ORDER);
+		assertThat(orderPage.getContent().get(0).getUser().getRole()).isEqualTo(Role.USER);
+	}
+
+	@Test
+	@DisplayName("Find only the session user's orders by user id, type, and role")
+	public void findSessionOrdersByUserTypeAndRoleCaseFoundAsListAndPage() {
+		UserModel anotherRegisteredUser = testEntityManager.persist(UserModel.builder()
+				.username("other-" + UUID.randomUUID())
+				.role(Role.USER)
+				.build());
+		CartModel sessionOrder = testEntityManager.persist(CartModel.builder()
+				.user(registeredUser)
+				.type(CType.ORDER)
+				.build());
+		testEntityManager.persist(CartModel.builder()
+				.user(anotherRegisteredUser)
+				.type(CType.ORDER)
+				.build());
+		testEntityManager.persist(CartModel.builder()
+				.user(registeredUser)
+				.type(CType.CART)
+				.build());
+		testEntityManager.flush();
+
+		List<CartModel> orders = cartRepository.findCartsByUserAndCTypeAndUserRole(
+				registeredUser.getId(), CType.ORDER, Role.USER);
+		Page<CartModel> orderPage = cartRepository.findCartsByUserAndCTypeAndUserRole(
+				registeredUser.getId(), CType.ORDER, Role.USER, PageRequest.of(0, 5));
+
+		assertThat(orders).extracting(CartModel::getId).containsExactly(sessionOrder.getId());
+		assertThat(orderPage.getTotalElements()).isEqualTo(1);
+		assertThat(orderPage.getContent()).extracting(CartModel::getId).containsExactly(sessionOrder.getId());
+	}
+
+	@Test
+	@DisplayName("Find an order by order id, session user id, order type, and user role")
+	public void findSessionOrderByIdAndUserTypeAndRoleCaseFound() {
+		CartModel sessionOrder = testEntityManager.persist(CartModel.builder()
+				.user(registeredUser)
+				.type(CType.ORDER)
+				.build());
+		UserModel anotherRegisteredUser = testEntityManager.persist(UserModel.builder()
+				.username("other-order-owner-" + UUID.randomUUID())
+				.role(Role.USER)
+				.build());
+		testEntityManager.persist(CartModel.builder()
+				.user(anotherRegisteredUser)
+				.type(CType.ORDER)
+				.build());
+		testEntityManager.flush();
+
+		List<CartModel> matchingOrder = cartRepository.findByCartIdAndUserIdAndCTypeAndUserRole(
+				sessionOrder.getId(), registeredUser.getId(), CType.ORDER, Role.USER);
+		List<CartModel> otherUserOrder = cartRepository.findByCartIdAndUserIdAndCTypeAndUserRole(
+				sessionOrder.getId(), anotherRegisteredUser.getId(), CType.ORDER, Role.USER);
+		List<CartModel> wrongType = cartRepository.findByCartIdAndUserIdAndCTypeAndUserRole(
+				sessionOrder.getId(), registeredUser.getId(), CType.CART, Role.USER);
+		List<CartModel> wrongRole = cartRepository.findByCartIdAndUserIdAndCTypeAndUserRole(
+				sessionOrder.getId(), registeredUser.getId(), CType.ORDER, Role.ANONYMOUS);
+
+		assertThat(matchingOrder).extracting(CartModel::getId).containsExactly(sessionOrder.getId());
+		assertThat(otherUserOrder).isEmpty();
+		assertThat(wrongType).isEmpty();
+		assertThat(wrongRole).isEmpty();
+	}
+
+	@Test
 	@DisplayName("Find by cart id, user id, type and role case found")
 	public void findByCartIdAndUserIdAndCTypeAndUserRoleCaseFound() {
 		List<CartModel> carts = cartRepository.findByCartIdAndUserIdAndCTypeAndUserRole(

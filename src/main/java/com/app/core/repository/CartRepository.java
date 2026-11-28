@@ -33,6 +33,13 @@ public interface CartRepository extends JpaRepository<CartModel, UUID>{
 			where u.id = :id and c.type =:type and u.role = :role\s
 			""")
 	Page<CartModel>findCartsByUserAndCTypeAndUserRole(UUID id, CType type, Role role,Pageable pageable);
+
+	@Query(value = """
+			select c from CartModel c inner join UserModel  u\s
+			on c.user.id = u.id\s
+			where c.type =:type and u.role = :role\s
+			""")
+	Page<CartModel>findCartsByCTypeAndUserRole(CType type, Role role,Pageable pageable);
 	
 	@Query(value = """
 			select c from CartModel c inner join UserModel  u\s
@@ -40,6 +47,13 @@ public interface CartRepository extends JpaRepository<CartModel, UUID>{
 			where u.id = :id and c.type =:type and u.role = :role\s
 			""")
 	List<CartModel>findCartsByUserAndCTypeAndUserRole(UUID id, CType type, Role role);
+
+	@Query(value = """
+			select c from CartModel c inner join UserModel  u\s
+			on c.user.id = u.id\s
+			where c.type =:type and u.role = :role\s
+			""")
+	List<CartModel>findCartsByCTypeAndUserRole(CType type, Role role);
 	
 	@Query(value = """
 			select c from CartModel c inner join UserModel  u\s
@@ -47,4 +61,11 @@ public interface CartRepository extends JpaRepository<CartModel, UUID>{
 			where c.id = :cartId and u.id = :userId and c.type =:type and u.role = :role\s
 			""")
 	List<CartModel> findByCartIdAndUserIdAndCTypeAndUserRole(UUID cartId, UUID userId, CType type, Role role);
+
+	@Query(value = """
+			select c from CartModel c inner join UserModel  u\s
+			on c.user.id = u.id\s
+			where c.id = :cartId and c.type =:type and u.role = :role\s
+			""")
+	List<CartModel> findByCartIdAndCTypeAndUserRole(UUID cartId, CType type, Role role);
 }

@@ -37,13 +37,34 @@ public class OrderController {
 		return ResponseEntity.status(HttpStatus.OK).body(carstOrderPage);
 	}
 	
-	@Operation(description = "Get pageable endpoint for order", summary = "This is a summary for order get all endpoint")
+	@Operation(description = "Get list endpoint for order", summary = "This is a summary for order get all endpoint")
 	@GetMapping
 	public ResponseEntity<List<ResponseCartDTO>> getAll() {		
 		List<ResponseCartDTO> cartsOrder = orderService.getAll();
 		return ResponseEntity.status(HttpStatus.OK).body(cartsOrder);
 	}
-	
+
+	@Operation(description = "Get pageable orders for the current session user", summary = "List session orders")
+	@GetMapping(value = "/session/pageable")
+	public ResponseEntity<Page<ResponseCartDTO>> getSessionOrdersPageable(Pageable pageable) {
+		Page<ResponseCartDTO> sessionOrders = orderService.getSessionOrders(pageable);
+		return ResponseEntity.status(HttpStatus.OK).body(sessionOrders);
+	}
+
+	@Operation(description = "Get orders for the current session user", summary = "List session orders")
+	@GetMapping(value = "/session")
+	public ResponseEntity<List<ResponseCartDTO>> getSessionOrders() {
+		List<ResponseCartDTO> sessionOrders = orderService.getSessionOrders();
+		return ResponseEntity.status(HttpStatus.OK).body(sessionOrders);
+	}
+
+	@Operation(description = "Get an order by id for the current session user", summary = "Get session order by id")
+	@GetMapping(value = "/session/{orderId}")
+	public ResponseEntity<ResponseCartDTO> getSessionOrderById(@PathVariable String orderId) {
+		ResponseCartDTO sessionOrder = orderService.getSessionOrderById(orderId);
+		return ResponseEntity.status(HttpStatus.OK).body(sessionOrder);
+	}
+
 	@Operation(description = "Get find by id endpoint for order", summary = "This is a summary for order get by id endpoint")
 	@GetMapping(value = "/{orderId}")
 	public ResponseEntity<ResponseCartDTO> getById(@PathVariable String orderId) {		

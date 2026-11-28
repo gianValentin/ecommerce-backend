@@ -8,6 +8,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.Assert;
@@ -26,6 +27,7 @@ import lombok.AllArgsConstructor;
 public class DefaultUserService implements UserService {
 
 	private final UserRepository userRepository;
+	private final PasswordEncoder passwordEncoder;
 
 	@Override
 	@Transactional(readOnly = true)
@@ -45,6 +47,7 @@ public class DefaultUserService implements UserService {
 	@Transactional
 	public UserModel save(UserModel user) {
 		Assert.notNull(user, "user cannot be null");
+		user.setPassword(passwordEncoder.encode(user.getPassword()));
 		return userRepository.save(user);
 	}
 
@@ -58,10 +61,9 @@ public class DefaultUserService implements UserService {
 		UserModel userDb = userRepository.findById(id)
 				.orElseThrow(() -> new CJNotFoundException(CustomCodeException.CODE_400, "user not found"));
 
-		userDb.setUsername(user.getUsername());
 		userDb.setFirstname(user.getFirstname());
 		userDb.setLastname(user.getLastname());
-		userDb.setPassword(user.getPassword());
+		userDb.setPassword(passwordEncoder.encode(user.getPassword()));
 		userDb.setEmail(user.getEmail());		
 
 		return userRepository.save(userDb);

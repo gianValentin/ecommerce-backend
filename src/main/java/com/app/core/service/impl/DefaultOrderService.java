@@ -46,19 +46,60 @@ public class DefaultOrderService implements OrderService {
 	@Transactional(readOnly = true)
 	public Page<ResponseCartDTO> getAll(Pageable pageable) {
 		Assert.notNull(pageable, "pageable cannot be null");
-		UserModel userSession = userService.getSessionUser();
-		Page<CartModel> cartsOrder = cartRepository.findCartsByUserAndCTypeAndUserRole(userSession.getId(), CType.ORDER, Role.USER, pageable);
+		Page<CartModel> cartsOrder = cartRepository.findCartsByCTypeAndUserRole(CType.ORDER, Role.USER, pageable);
 		return  cartsOrder.map(cartOrder -> modelMapper.map(cartOrder, ResponseCartDTO.class));		
 	}
 
 	@Override
 	@Transactional(readOnly = true)
 	public List<ResponseCartDTO> getAll() {
-		UserModel userSession = userService.getSessionUser();			
-		List<CartModel> cartsOrder = cartRepository.findCartsByUserAndCTypeAndUserRole(userSession.getId(), CType.ORDER, Role.USER);
+		List<CartModel> cartsOrder = cartRepository.findCartsByCTypeAndUserRole(CType.ORDER, Role.USER);
 		return  cartsOrder.stream().map(cartOrder -> modelMapper.map(cartOrder, ResponseCartDTO.class)).collect(Collectors.toList());
 	}
 	
+	@Override
+	@Transactional(readOnly = true)
+	public Page<ResponseCartDTO> getSessionOrders(Pageable pageable) {
+		Assert.notNull(pageable, "pageable cannot be null");
+		UserModel userSession = userService.getSessionUser();
+		Assert.notNull(userSession, "session user cannot be null");
+		Page<CartModel> cartsOrder = cartRepository.findCartsByUserAndCTypeAndUserRole(
+				userSession.getId(), CType.ORDER, Role.USER, pageable);
+		return cartsOrder.map(cartOrder -> modelMapper.map(cartOrder, ResponseCartDTO.class));
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public List<ResponseCartDTO> getSessionOrders() {
+		UserModel userSession = userService.getSessionUser();
+		Assert.notNull(userSession, "session user cannot be null");
+		List<CartModel> cartsOrder = cartRepository.findCartsByUserAndCTypeAndUserRole(
+				userSession.getId(), CType.ORDER, Role.USER);
+		return cartsOrder.stream()
+				.map(cartOrder -> modelMapper.map(cartOrder, ResponseCartDTO.class))
+				.collect(Collectors.toList());
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public ResponseCartDTO getSessionOrderById(String id) {
+		if (!Pattern.compile(Constant.UUID_REGEX).matcher(id).matches()) {
+			throw new CJNotFoundException(
+					CustomCodeException.CODE_404, "Id [ " + id + " ] does not comply with the correct format");
+		}
+
+		UserModel userSession = userService.getSessionUser();
+		Assert.notNull(userSession, "session user cannot be null");
+		CartModel order = cartRepository.findByCartIdAndUserIdAndCTypeAndUserRole(
+				UUID.fromString(id), userSession.getId(), CType.ORDER, Role.USER).stream().findFirst().orElse(null);
+
+		if (ObjectUtils.isEmpty(order)) {
+			throw new CJNotFoundException(CustomCodeException.CODE_404, "Order with id [ " + id + " ] not found");
+		}
+
+		return modelMapper.map(order, ResponseCartDTO.class);
+	}
+
 	@Override
 	public ResponseCartDTO getById(String id) {
 		
@@ -66,8 +107,7 @@ public class DefaultOrderService implements OrderService {
 			throw new CJNotFoundException(CustomCodeException.CODE_404, "Id [ "+id+ " ] does not comply with the correct format");
 		}
 		
-		UserModel userSession = userService.getSessionUser();
-		CartModel order = cartRepository.findByCartIdAndUserIdAndCTypeAndUserRole(UUID.fromString(id), userSession.getId(), CType.ORDER, Role.USER).stream().findFirst().orElse(null);
+		CartModel order = cartRepository.findByCartIdAndCTypeAndUserRole(UUID.fromString(id), CType.ORDER, Role.USER).stream().findFirst().orElse(null);
 		
 		if(ObjectUtils.isEmpty(order)) {
 			throw new CJNotFoundException(CustomCodeException.CODE_404, "Order with id [ "+id+ " ] not found");

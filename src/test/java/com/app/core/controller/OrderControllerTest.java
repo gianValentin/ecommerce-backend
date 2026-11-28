@@ -18,6 +18,9 @@ import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.FilterType;
 import org.springframework.context.annotation.Import;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.MediaType;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
@@ -61,6 +64,48 @@ public class OrderControllerTest {
 		mockMvc.perform(get(path).accept(MediaType.APPLICATION_JSON))
 				.andExpect(status().isOk())
 				.andExpect(MockMvcResultMatchers.jsonPath("$[0].id").value(orderId.toString()));
+	}
+
+	@Test
+	@WithMockUser
+	@DisplayName("Get session orders case pageable")
+	public void getSessionOrdersPageableCaseSuccess() throws Exception {
+		ResponseCartDTO dto = new ResponseCartDTO();
+		dto.setId(orderId);
+		Page<ResponseCartDTO> page = new PageImpl<>(List.of(dto), PageRequest.of(0, 5), 1);
+		Mockito.when(orderService.getSessionOrders(Mockito.any(org.springframework.data.domain.Pageable.class)))
+				.thenReturn(page);
+
+		mockMvc.perform(get(path.concat("/session/pageable?page=0&size=5")).accept(MediaType.APPLICATION_JSON))
+				.andExpect(status().isOk())
+				.andExpect(MockMvcResultMatchers.jsonPath("$.content[0].id").value(orderId.toString()))
+				.andExpect(MockMvcResultMatchers.jsonPath("$.totalElements").value(1));
+	}
+
+	@Test
+	@WithMockUser
+	@DisplayName("Get session orders case list")
+	public void getSessionOrdersListCaseSuccess() throws Exception {
+		ResponseCartDTO dto = new ResponseCartDTO();
+		dto.setId(orderId);
+		Mockito.when(orderService.getSessionOrders()).thenReturn(List.of(dto));
+
+		mockMvc.perform(get(path.concat("/session")).accept(MediaType.APPLICATION_JSON))
+				.andExpect(status().isOk())
+				.andExpect(MockMvcResultMatchers.jsonPath("$[0].id").value(orderId.toString()));
+	}
+
+	@Test
+	@WithMockUser
+	@DisplayName("Get order by id for the current session user")
+	public void getSessionOrderByIdCaseSuccess() throws Exception {
+		ResponseCartDTO dto = new ResponseCartDTO();
+		dto.setId(orderId);
+		Mockito.when(orderService.getSessionOrderById(orderId.toString())).thenReturn(dto);
+
+		mockMvc.perform(get(path.concat("/session/{orderId}"), orderId).accept(MediaType.APPLICATION_JSON))
+				.andExpect(status().isOk())
+				.andExpect(MockMvcResultMatchers.jsonPath("$.id").value(orderId.toString()));
 	}
 
 	@Test

@@ -20,6 +20,8 @@ import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 
 import com.app.core.entity.model.UserModel;
 import com.app.core.repository.UserRepository;
@@ -109,6 +111,10 @@ public class UserServiceTest {
 	    @Bean
 	    UserRepository userRepository() {
 	      return mock(UserRepository.class);
+	    }
+	    @Bean
+	    PasswordEncoder passwordEncoder() {
+	      return new BCryptPasswordEncoder();
 	    }
 	  }
 }

@@ -10,6 +10,9 @@ import com.app.core.entity.model.CartModel;
 public interface OrderService {
 	Page<ResponseCartDTO> getAll(Pageable pageable);
 	List<ResponseCartDTO> getAll();
+	Page<ResponseCartDTO> getSessionOrders(Pageable pageable);
+	List<ResponseCartDTO> getSessionOrders();
+	ResponseCartDTO getSessionOrderById(String id);
 	ResponseCartDTO getById(String id);
 	CartModel placeOrder();
 }
