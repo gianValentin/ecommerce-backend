@@ -18,14 +18,14 @@ public interface ProductRepository  extends JpaRepository<ProductModel, Long>{
 	@Query(value = """
 			select p from ProductModel p inner join CategoryModel  c\s
 			on p.category.id = c.id\s
-			where c.id = :categoryId \s
+			where c.id = :categoryId\s
 			""")
 	Page<ProductModel> findProductByCategoryId(Long categoryId, Pageable pageable);
 	
 	@Query(value = """
 			select p from ProductModel p inner join CategoryModel  c\s
 			on p.category.id = c.id\s
-			where c.id = :categoryId \s
+			where c.id = :categoryId\s
 			""")
 	List<ProductModel> findProductByCategoryId(Long categoryId);
 

@@ -182,4 +182,9 @@ public class DefaultProductService implements ProductService {
 		return !productRepository.existsProductByCode(code);
 	}
 
+	@Override
+	public Long getAvailableStock(Long id) {
+		return productStockRepository.sumQuantityByProductId(id);
+	}
+
 }

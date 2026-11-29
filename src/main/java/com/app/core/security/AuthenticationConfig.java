@@ -28,10 +28,11 @@ public class AuthenticationConfig {
 	}	
 	
 	@Bean
-	AuthenticationProvider authenticationProvider() {
-		DaoAuthenticationProvider authenticationProvider = new DaoAuthenticationProvider();
-		authenticationProvider.setUserDetailsService(userDetailService());
-		authenticationProvider.setPasswordEncoder(passwordEncoder());
+	AuthenticationProvider authenticationProvider(
+		BCryptPasswordEncoder passwordEncoder
+	) {
+		DaoAuthenticationProvider authenticationProvider = new DaoAuthenticationProvider(userDetailService());
+		authenticationProvider.setPasswordEncoder(passwordEncoder);
 		return authenticationProvider;
 	}
 

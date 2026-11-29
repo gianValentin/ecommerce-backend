@@ -197,10 +197,18 @@ public class DefaultCartService implements CartService{
 		
 		ProductModel product = productService.getProductByCode(codeProduct);
 		
-		if(ObjectUtils.isEmpty(product) || ObjectUtils.isEmpty(product.getPrice())) {
-			throw new CECartException(CustomCodeException.CODE_500, "Product or Price not found");
+		if(ObjectUtils.isEmpty(product)) {
+			throw new CECartException(CustomCodeException.CODE_500, "Product not found");
 		}
-		
+
+		if(ObjectUtils.isEmpty(product.getPrice())) {
+			throw new CECartException(CustomCodeException.CODE_500, "Price not found");
+		}
+
+		if(productService.getAvailableStock(product.getId()) <= 0){
+			throw new CECartException(CustomCodeException.CODE_500, "Available stock is 0");
+		}
+
 		EntryModel newEntry = EntryModel.builder()
 				.amount(amount)
 				.product(product)				
@@ -208,9 +216,8 @@ public class DefaultCartService implements CartService{
 
 		cart.addEntry(newEntry);
 		
-		calculateCart(cart);		
-		CartModel cartSaved = cartRepository.save(cart);		
-		return  cartSaved;
+		calculateCart(cart);
+        return cartRepository.save(cart);
 	}
 
 	@Override

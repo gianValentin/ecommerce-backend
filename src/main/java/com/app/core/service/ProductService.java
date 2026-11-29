@@ -19,4 +19,5 @@ public interface ProductService {
 	void deleteById(final Long id);	
 	ProductModel getProductByCode(String code);
 	boolean isCodeValid(String value);
+	Long getAvailableStock(Long id);
 }
