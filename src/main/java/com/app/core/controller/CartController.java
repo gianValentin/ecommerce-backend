@@ -7,12 +7,14 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.app.core.entity.dto.cart.RequestAddToCartDTO;
 import com.app.core.entity.dto.cart.RequestRemoveEntryCartDTO;
+import com.app.core.entity.dto.cart.RequestUpdateEntryQuantityDTO;
 import com.app.core.entity.dto.cart.ResponseCartDTO;
 import com.app.core.entity.model.CartModel;
 import com.app.core.service.CartService;
@@ -73,4 +75,22 @@ public class CartController {
 		ResponseCartDTO dto = modelMapper.map(cartModify, ResponseCartDTO.class);
 		return ResponseEntity.status(HttpStatus.OK).body(dto);
 	}	
+
+	@Operation(description = "Update cart entry quantity", summary = "Set the absolute quantity of a cart entry")
+	@PutMapping("/{cartId}/entry/{entryId}")
+	public ResponseEntity<ResponseCartDTO> updateEntryQuantity(
+			@Valid @RequestBody RequestUpdateEntryQuantityDTO req,
+			@PathVariable String cartId,
+			@PathVariable Long entryId) {
+
+		cartService.validateIfExistsCartById(cartId);
+		CartModel cart = cartService.getCart(cartId);
+		if (cart == null || cart.getId() == null || !cart.getId().toString().equalsIgnoreCase(cartId)) {
+			return ResponseEntity.notFound().build();
+		}
+		CartModel cartModified = cartService.updateEntryQuantity(cart, entryId, req.getAmount());
+
+		ResponseCartDTO dto = modelMapper.map(cartModified, ResponseCartDTO.class);
+		return ResponseEntity.status(HttpStatus.OK).body(dto);
+	}
 }

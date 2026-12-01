@@ -4,6 +4,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.util.UUID;
@@ -26,6 +27,7 @@ import org.springframework.test.web.servlet.result.MockMvcResultMatchers;
 import com.app.core.config.ValidationConfig;
 import com.app.core.entity.dto.cart.RequestAddToCartDTO;
 import com.app.core.entity.dto.cart.RequestRemoveEntryCartDTO;
+import com.app.core.entity.dto.cart.RequestUpdateEntryQuantityDTO;
 import com.app.core.entity.dto.cart.ResponseCartDTO;
 import com.app.core.entity.model.CartModel;
 import com.app.core.exception.InsufficientStockException;
@@ -143,5 +145,78 @@ public class CartControllerTest {
 				.andExpect(MockMvcResultMatchers.jsonPath("$.id").value(cartId.toString()));
 
 		Mockito.verify(cartService).validateIfExistsCartById(cartId.toString());
+	}
+
+	@Test
+	@WithMockUser
+	@DisplayName("Update entry quantity case success")
+	public void updateEntryQuantityCaseSuccess() throws Exception {
+		CartModel cart = CartModel.builder().id(cartId).build();
+		CartModel cartModified = CartModel.builder().id(cartId).build();
+		ResponseCartDTO dto = new ResponseCartDTO();
+		dto.setId(cartId);
+		RequestUpdateEntryQuantityDTO request = new RequestUpdateEntryQuantityDTO(3);
+
+		Mockito.when(cartService.getCart(cartId.toString())).thenReturn(cart);
+		Mockito.when(cartService.updateEntryQuantity(cart, 17L, 3)).thenReturn(cartModified);
+		Mockito.when(modelMapper.map(cartModified, ResponseCartDTO.class)).thenReturn(dto);
+
+		mockMvc.perform(put(path.concat("/{cartId}/entry/{entryId}"), cartId, 17L)
+						.with(csrf())
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(objectMapper.writeValueAsString(request)))
+				.andExpect(status().isOk())
+				.andExpect(MockMvcResultMatchers.jsonPath("$.id").value(cartId.toString()));
+
+		Mockito.verify(cartService).validateIfExistsCartById(cartId.toString());
+	}
+
+	@Test
+	@WithMockUser
+	@DisplayName("Update entry quantity validates positive amount")
+	public void updateEntryQuantityCaseInvalidAmount() throws Exception {
+		RequestUpdateEntryQuantityDTO request = new RequestUpdateEntryQuantityDTO(0);
+
+		mockMvc.perform(put(path.concat("/{cartId}/entry/{entryId}"), cartId, 17L)
+						.with(csrf())
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(objectMapper.writeValueAsString(request)))
+				.andExpect(status().isBadRequest());
+
+		Mockito.verifyNoInteractions(cartService);
+	}
+
+	@Test
+	@WithMockUser
+	@DisplayName("Update entry quantity returns conflict when requested amount exceeds stock")
+	public void updateEntryQuantityCaseInsufficientStockReturnsConflict() throws Exception {
+		CartModel cart = CartModel.builder().id(cartId).build();
+		RequestUpdateEntryQuantityDTO request = new RequestUpdateEntryQuantityDTO(3);
+		Mockito.when(cartService.getCart(cartId.toString())).thenReturn(cart);
+		Mockito.when(cartService.updateEntryQuantity(cart, 17L, 3))
+				.thenThrow(new InsufficientStockException("Insufficient stock"));
+
+		mockMvc.perform(put(path.concat("/{cartId}/entry/{entryId}"), cartId, 17L)
+						.with(csrf())
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(objectMapper.writeValueAsString(request)))
+				.andExpect(status().isConflict());
+	}
+
+	@Test
+	@WithMockUser
+	@DisplayName("Update entry quantity returns not found when the requested cart does not match the session cart")
+	public void updateEntryQuantityCaseCartNotFound() throws Exception {
+		CartModel differentCart = CartModel.builder().id(UUID.randomUUID()).build();
+		RequestUpdateEntryQuantityDTO request = new RequestUpdateEntryQuantityDTO(2);
+		Mockito.when(cartService.getCart(cartId.toString())).thenReturn(differentCart);
+
+		mockMvc.perform(put(path.concat("/{cartId}/entry/{entryId}"), cartId, 17L)
+						.with(csrf())
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(objectMapper.writeValueAsString(request)))
+				.andExpect(status().isNotFound());
+
+		Mockito.verify(cartService, Mockito.never()).updateEntryQuantity(Mockito.any(), Mockito.any(), Mockito.any());
 	}
 }

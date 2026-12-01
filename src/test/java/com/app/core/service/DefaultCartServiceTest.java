@@ -484,4 +484,76 @@ public class DefaultCartServiceTest {
 
 		assertTrue(result.getEntries().isEmpty());
 	}
+
+	@Test
+	@DisplayName("Update entry quantity case success should set the quantity and recalculate")
+	public void updateEntryQuantityCaseSuccessShouldSetQuantityAndRecalculate() {
+		ProductModel product = ProductModel.builder()
+				.id(9L)
+				.price(PriceModel.builder().price(12.5).build())
+				.build();
+		EntryModel entry = EntryModel.builder().id(10L).amount(2).product(product).build();
+		CartModel cart = CartModel.builder().id(CART_ID).build();
+		cart.addEntry(entry);
+		Mockito.when(productService.getAvailableStock(product.getId())).thenReturn(5L);
+		Mockito.when(cartRepository.save(cart)).thenReturn(cart);
+
+		CartModel result = cartService.updateEntryQuantity(cart, 10L, 4);
+
+		assertEquals(4, entry.getAmount());
+		assertEquals(new BigDecimal("50.00"), entry.getTotal());
+		assertEquals(new BigDecimal("50.00"), result.getSubTotal());
+		verify(cartRepository).save(cart);
+	}
+
+	@Test
+	@DisplayName("Update entry quantity should allow decrementing a stale quantity toward available stock")
+	public void updateEntryQuantityCaseDecrementAboveCurrentStockIsAllowed() {
+		ProductModel product = ProductModel.builder().id(11L).build();
+		EntryModel entry = EntryModel.builder().id(12L).amount(4).product(product).build();
+		CartModel cart = CartModel.builder().id(CART_ID).build();
+		cart.addEntry(entry);
+		Mockito.when(productService.getAvailableStock(product.getId())).thenReturn(2L);
+		Mockito.when(cartRepository.save(cart)).thenReturn(cart);
+
+		CartModel result = cartService.updateEntryQuantity(cart, 12L, 3);
+
+		assertEquals(3, entry.getAmount());
+		assertEquals(1, result.getEntries().size());
+		verify(cartRepository).save(cart);
+	}
+
+	@Test
+	@DisplayName("Update entry quantity rejects an increase beyond available stock")
+	public void updateEntryQuantityCaseIncreaseExceedsStock() {
+		ProductModel product = ProductModel.builder().id(13L).build();
+		EntryModel entry = EntryModel.builder().id(14L).amount(1).product(product).build();
+		CartModel cart = CartModel.builder().id(CART_ID).build();
+		cart.addEntry(entry);
+		Mockito.when(productService.getAvailableStock(product.getId())).thenReturn(2L);
+
+		assertThrows(InsufficientStockException.class,
+				() -> cartService.updateEntryQuantity(cart, 14L, 3));
+
+		assertEquals(1, entry.getAmount());
+		verify(cartRepository, never()).save(any(CartModel.class));
+	}
+
+	@Test
+	@DisplayName("Update entry quantity rejects an entry that is not in the cart")
+	public void updateEntryQuantityCaseEntryNotFound() {
+		CartModel cart = CartModel.builder().id(CART_ID).build();
+		cart.addEntry(EntryModel.builder().id(1L).amount(1).build());
+
+		assertThrows(CJNotFoundException.class, () -> cartService.updateEntryQuantity(cart, 2L, 2));
+		verify(cartRepository, never()).save(any(CartModel.class));
+	}
+
+	@Test
+	@DisplayName("Update entry quantity rejects zero")
+	public void updateEntryQuantityCaseAmountMustBePositive() {
+		CartModel cart = CartModel.builder().id(CART_ID).build();
+
+		assertThrows(IllegalArgumentException.class, () -> cartService.updateEntryQuantity(cart, 1L, 0));
+	}
 }

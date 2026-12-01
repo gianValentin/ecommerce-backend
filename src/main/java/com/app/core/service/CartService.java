@@ -10,6 +10,7 @@ public interface CartService {
 	void validateIfExistsCartById(String uuid);
 	void calculateCart(CartModel cartModel);	
 	CartModel addToCard(CartModel cart, String codeProduct, Integer amount);
+	CartModel updateEntryQuantity(CartModel cart, Long entryId, Integer amount);
 	void mergeCart(CartModel currentCart, CartModel oldCart);
 	CartModel removeEntry(CartModel cart ,Long entryId);
 }

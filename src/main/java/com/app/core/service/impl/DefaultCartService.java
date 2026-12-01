@@ -266,6 +266,48 @@ public class DefaultCartService implements CartService{
         return cartRepository.save(cart);
 	}
 
+	@Override
+	@Transactional
+	public CartModel updateEntryQuantity(CartModel cart, Long entryId, Integer amount) {
+		Assert.notNull(cart, "cart cannot be null");
+		Assert.notNull(entryId, "entry id cannot be null");
+		Assert.notNull(amount, "amount cannot be null");
+		if (amount < 1) {
+			throw new IllegalArgumentException("amount must be at least 1");
+		}
+
+		EntryModel entryFound = CollectionUtils.isEmpty(cart.getEntries())
+				? null
+				: cart.getEntries().stream()
+						.filter(entry -> Objects.equals(entry.getId(), entryId))
+						.findFirst()
+						.orElse(null);
+		if (entryFound == null) {
+			throw new CJNotFoundException(
+					CustomCodeException.CODE_404,
+					"Entry with id [" + entryId + "] not found in cart");
+		}
+
+		int currentAmount = entryFound.getAmount() == null ? 0 : entryFound.getAmount();
+		if (amount > currentAmount) {
+			ProductModel product = entryFound.getProduct();
+			Long availableStockResult = product == null || product.getId() == null
+					? null
+					: productService.getAvailableStock(product.getId());
+			long availableStock = availableStockResult == null ? 0L : availableStockResult;
+			if (amount > availableStock) {
+				throw new InsufficientStockException(
+						"Insufficient stock for product "
+								+ (product == null ? null : product.getId())
+								+ ": requested " + amount + ", available " + availableStock);
+			}
+		}
+
+		entryFound.setAmount(amount);
+		calculateCart(cart);
+		return cartRepository.save(cart);
+	}
+
 	private List<EntryModel> findEntriesByProductId(CartModel cart, Long productId) {
 		if (CollectionUtils.isEmpty(cart.getEntries())) {
 			return List.of();
