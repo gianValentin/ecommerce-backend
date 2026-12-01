@@ -1,5 +1,6 @@
 package com.app.core.entity.dto.entry;
 
+import java.math.BigDecimal;
 import java.util.Date;
 
 import com.app.core.entity.dto.product.ResponseProductDTO;
@@ -14,7 +15,7 @@ import lombok.NoArgsConstructor;
 public class ResponseEntryDTO {
 	private Long id;
 	private Integer amount;
-	private Double total;
+	private BigDecimal total;
 	private ResponseProductDTO product;
 	private Date createAt;
 	

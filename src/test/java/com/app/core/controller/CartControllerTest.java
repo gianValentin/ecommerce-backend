@@ -28,6 +28,7 @@ import com.app.core.entity.dto.cart.RequestAddToCartDTO;
 import com.app.core.entity.dto.cart.RequestRemoveEntryCartDTO;
 import com.app.core.entity.dto.cart.ResponseCartDTO;
 import com.app.core.entity.model.CartModel;
+import com.app.core.exception.InsufficientStockException;
 import com.app.core.security.JwtAuthenticationFilter;
 import com.app.core.service.CartService;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -100,6 +101,24 @@ public class CartControllerTest {
 						.content(objectMapper.writeValueAsString(request)))
 				.andExpect(status().isOk())
 				.andExpect(MockMvcResultMatchers.jsonPath("$.id").value(cartId.toString()));
+	}
+
+	@Test
+	@WithMockUser
+	@DisplayName("Add to cart returns conflict when accumulated quantity exceeds stock")
+	public void addToCartCaseInsufficientStockReturnsConflict() throws Exception {
+		CartModel cart = CartModel.builder().id(cartId).build();
+		RequestAddToCartDTO request = new RequestAddToCartDTO(2, "PR001");
+
+		Mockito.when(cartService.getCart(cartId.toString())).thenReturn(cart);
+		Mockito.when(cartService.addToCard(cart, "PR001", 2))
+				.thenThrow(new InsufficientStockException("Insufficient stock"));
+
+		mockMvc.perform(post(path.concat("/{id}/addToCart"), cartId)
+						.with(csrf())
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(objectMapper.writeValueAsString(request)))
+				.andExpect(status().isConflict());
 	}
 
 	@Test

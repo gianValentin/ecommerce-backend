@@ -1,5 +1,6 @@
 package com.app.core.entity.model;
 
+import java.math.BigDecimal;
 import java.util.Date;
 
 import jakarta.persistence.Column;
@@ -16,7 +17,6 @@ import jakarta.persistence.TemporalType;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 
 @AllArgsConstructor
@@ -25,14 +25,14 @@ import lombok.NoArgsConstructor;
 @Builder
 @Entity
 @Table(name = "entry")
-@EqualsAndHashCode(of = {"id"})
 public class EntryModel {
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	private Long id;
 	
 	private Integer amount;
-	private Double total;
+	@Column(precision = 19, scale = 2)
+	private BigDecimal total;
 	
 	@Temporal(TemporalType.TIMESTAMP)
 	@Column(name = "create_at")
@@ -41,6 +41,22 @@ public class EntryModel {
 	@ManyToOne()
 	@JoinColumn(name = "product_id", nullable = false)
 	private ProductModel product;
+
+	@Override
+	public boolean equals(Object other) {
+		if (this == other) {
+			return true;
+		}
+		if (!(other instanceof EntryModel entry)) {
+			return false;
+		}
+		return id != null && id.equals(entry.getId());
+	}
+
+	@Override
+	public int hashCode() {
+		return EntryModel.class.hashCode();
+	}
 
 	@PrePersist
 	private void prePersist() {

@@ -1,5 +1,6 @@
 package com.app.core.entity.dto.cart;
 
+import java.math.BigDecimal;
 import java.util.Date;
 import java.util.Set;
 import java.util.UUID;
@@ -18,9 +19,9 @@ import lombok.NoArgsConstructor;
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public class ResponseCartDTO {
 	private UUID id;
-	private Double subTotal;
-	private Double discount;
-	private Double total;
+	private BigDecimal subTotal;
+	private BigDecimal discount;
+	private BigDecimal total;
 	private ResponseUserDTO user;
 	private Set<ResponseEntryDTO> entries;
 	private Date createAt;

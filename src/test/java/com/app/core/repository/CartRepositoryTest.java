@@ -2,6 +2,7 @@ package com.app.core.repository;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
 
@@ -18,6 +19,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.app.core.entity.model.CType;
 import com.app.core.entity.model.CartModel;
+import com.app.core.entity.model.CategoryModel;
+import com.app.core.entity.model.EntryModel;
+import com.app.core.entity.model.PriceModel;
+import com.app.core.entity.model.ProductModel;
 import com.app.core.entity.model.UserModel;
 import com.app.core.security.entity.Role;
 
@@ -252,5 +257,46 @@ public class CartRepositoryTest {
 		cartRepository.deleteById(cartOfRegisteredUser.getId());
 
 		assertThat(cartRepository.findById(cartOfRegisteredUser.getId())).isEmpty();
+	}
+
+	@Test
+	@DisplayName("Persists cart and entry money values with two decimal places")
+	public void persistsMoneyValuesWithTwoDecimalPlaces() {
+		CategoryModel category = testEntityManager.persist(CategoryModel.builder()
+				.name("Money category")
+				.build());
+		ProductModel product = testEntityManager.persist(ProductModel.builder()
+				.code("MONEY-" + UUID.randomUUID())
+				.name("Money product")
+				.category(category)
+				.price(PriceModel.builder().price(1.0).build())
+				.build());
+		CartModel cart = CartModel.builder()
+				.user(registeredUser)
+				.subTotal(new BigDecimal("0.22"))
+				.discount(new BigDecimal("0.00"))
+				.total(new BigDecimal("0.22"))
+				.build();
+		cart.addEntry(EntryModel.builder()
+				.amount(2)
+				.total(new BigDecimal("0.22"))
+				.product(product)
+				.build());
+
+		cartRepository.saveAndFlush(cart);
+		UUID cartId = cart.getId();
+		testEntityManager.clear();
+
+		CartModel persistedCart = cartRepository.findById(cartId).orElseThrow();
+
+		assertThat(persistedCart.getSubTotal()).isEqualTo(new BigDecimal("0.22"));
+		assertThat(persistedCart.getDiscount()).isEqualTo(new BigDecimal("0.00"));
+		assertThat(persistedCart.getTotal()).isEqualTo(new BigDecimal("0.22"));
+		assertThat(persistedCart.getEntries())
+				.singleElement()
+				.extracting(EntryModel::getTotal)
+				.isEqualTo(new BigDecimal("0.22"));
+		assertThat(persistedCart.getSubTotal().scale()).isEqualTo(2);
+		assertThat(persistedCart.getEntries().iterator().next().getTotal().scale()).isEqualTo(2);
 	}
 }

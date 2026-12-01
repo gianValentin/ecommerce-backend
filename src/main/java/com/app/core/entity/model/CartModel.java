@@ -1,5 +1,6 @@
 package com.app.core.entity.model;
 
+import java.math.BigDecimal;
 import java.util.Date;
 import java.util.HashSet;
 import java.util.Set;
@@ -41,10 +42,12 @@ public class CartModel {
 	@GeneratedValue(strategy = GenerationType.UUID)
 	private UUID id;
 	
-	@Column(name = "sub_total")
-	private Double subTotal;
-	private Double discount;
-	private Double total;
+	@Column(name = "sub_total", precision = 19, scale = 2)
+	private BigDecimal subTotal;
+	@Column(precision = 19, scale = 2)
+	private BigDecimal discount;
+	@Column(precision = 19, scale = 2)
+	private BigDecimal total;
 	
 	@Enumerated(EnumType.STRING)
 	@Builder.Default

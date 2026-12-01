@@ -12,6 +12,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
 
@@ -28,6 +29,7 @@ import com.app.core.entity.model.ProductModel;
 import com.app.core.entity.model.UserModel;
 import com.app.core.exception.CECartException;
 import com.app.core.exception.CJNotFoundException;
+import com.app.core.exception.InsufficientStockException;
 import com.app.core.repository.CartRepository;
 import com.app.core.security.entity.Role;
 import com.app.core.service.impl.DefaultCartService;
@@ -196,9 +198,9 @@ public class DefaultCartServiceTest {
 
 		cartService.calculateCart(cart);
 
-		assertEquals(0.0, cart.getSubTotal());
-		assertEquals(0.0, cart.getDiscount());
-		assertEquals(0.0, cart.getTotal());
+		assertEquals(new BigDecimal("0.00"), cart.getSubTotal());
+		assertEquals(new BigDecimal("0.00"), cart.getDiscount());
+		assertEquals(new BigDecimal("0.00"), cart.getTotal());
 	}
 
 	@Test
@@ -211,37 +213,210 @@ public class DefaultCartServiceTest {
 
 		cartService.calculateCart(cart);
 
-		assertEquals(30.0, cart.getSubTotal());
-		assertEquals(30.0, cart.getTotal());
-		assertEquals(30.0, entry.getTotal());
+		assertEquals(new BigDecimal("30.00"), cart.getSubTotal());
+		assertEquals(new BigDecimal("30.00"), cart.getTotal());
+		assertEquals(new BigDecimal("30.00"), entry.getTotal());
+	}
+
+	@Test
+	@DisplayName("Calculate cart rounds each entry to two decimals before summing")
+	public void calculateCartRoundsEntriesToTwoDecimalsBeforeSumming() {
+		ProductModel firstProduct = ProductModel.builder()
+				.price(PriceModel.builder().price(0.105).build())
+				.build();
+		ProductModel secondProduct = ProductModel.builder()
+				.price(PriceModel.builder().price(0.105).build())
+				.build();
+		EntryModel firstEntry = EntryModel.builder().id(1L).amount(1).product(firstProduct).build();
+		EntryModel secondEntry = EntryModel.builder().id(2L).amount(1).product(secondProduct).build();
+		CartModel cart = CartModel.builder().build();
+		cart.addEntry(firstEntry);
+		cart.addEntry(secondEntry);
+
+		cartService.calculateCart(cart);
+
+		assertEquals(new BigDecimal("0.11"), firstEntry.getTotal());
+		assertEquals(new BigDecimal("0.11"), secondEntry.getTotal());
+		assertEquals(new BigDecimal("0.22"), cart.getSubTotal());
+		assertEquals(new BigDecimal("0.00"), cart.getDiscount());
+		assertEquals(new BigDecimal("0.22"), cart.getTotal());
+	}
+
+	@Test
+	@DisplayName("Calculate cart rounds after multiplying unit price by amount")
+	public void calculateCartRoundsAfterMultiplyingUnitPriceByAmount() {
+		ProductModel product = ProductModel.builder()
+				.price(PriceModel.builder().price(0.105).build())
+				.build();
+		EntryModel entry = EntryModel.builder().id(1L).amount(3).product(product).build();
+		CartModel cart = CartModel.builder().build();
+		cart.addEntry(entry);
+
+		cartService.calculateCart(cart);
+
+		assertEquals(new BigDecimal("0.32"), entry.getTotal());
+		assertEquals(new BigDecimal("0.32"), cart.getSubTotal());
+		assertEquals(new BigDecimal("0.32"), cart.getTotal());
+	}
+
+	@Test
+	@DisplayName("Calculate cart resets entry total when product is missing")
+	public void calculateCartResetsEntryTotalWhenProductIsMissing() {
+		EntryModel entry = EntryModel.builder()
+				.amount(3)
+				.total(new BigDecimal("99.99"))
+				.build();
+		CartModel cart = CartModel.builder().build();
+		cart.addEntry(entry);
+
+		cartService.calculateCart(cart);
+
+		assertEquals(new BigDecimal("0.00"), entry.getTotal());
+		assertEquals(new BigDecimal("0.00"), cart.getSubTotal());
 	}
 
 	@Test
 	@DisplayName("Calculate cart case entry without product is ignored")
 	public void calculateCartCaseEntryWithoutProductIsIgnored() {
 		EntryModel entry = EntryModel.builder().id(1L).amount(3).build();
+		entry.setTotal(new BigDecimal("99.99"));
 		CartModel cart = CartModel.builder().build();
 		cart.addEntry(entry);
 
 		cartService.calculateCart(cart);
 
-		assertEquals(0.0, cart.getSubTotal());
+		assertEquals(new BigDecimal("0.00"), cart.getSubTotal());
+		assertEquals(new BigDecimal("0.00"), entry.getTotal());
 	}
 
 	@Test
 	@DisplayName("Add to card case success")
 	public void addToCardCaseSuccess() {
 		String code = "PR001";
-		ProductModel product = ProductModel.builder().code(code).price(PriceModel.builder().price(10.0).build()).build();
+		ProductModel product = ProductModel.builder().id(1L).code(code).price(PriceModel.builder().price(10.0).build()).build();
 		CartModel cart = CartModel.builder().id(CART_ID).build();
 
 		Mockito.when(productService.getProductByCode(code)).thenReturn(product);
+		Mockito.when(productService.getAvailableStock(product.getId())).thenReturn(2L);
 		Mockito.when(cartRepository.save(cart)).thenReturn(cart);
 
 		CartModel result = cartService.addToCard(cart, code, 2);
 
 		assertEquals(1, result.getEntries().size());
-		assertEquals(20.0, result.getSubTotal());
+		assertEquals(new BigDecimal("20.00"), result.getSubTotal());
+	}
+
+	@Test
+	@DisplayName("Add to cart merges quantity into existing entry for the same product")
+	public void addToCardCaseSameProductMergesIntoExistingEntry() {
+		String code = "PR001";
+		ProductModel product = ProductModel.builder()
+				.id(7L)
+				.code(code)
+				.price(PriceModel.builder().price(2.5).build())
+				.build();
+		EntryModel existingEntry = EntryModel.builder()
+				.id(21L)
+				.amount(2)
+				.total(new BigDecimal("5.00"))
+				.product(product)
+				.build();
+		CartModel cart = CartModel.builder().id(CART_ID).build();
+		cart.addEntry(existingEntry);
+		Mockito.when(productService.getProductByCode(code)).thenReturn(product);
+		Mockito.when(productService.getAvailableStock(product.getId())).thenReturn(5L);
+		Mockito.when(cartRepository.save(cart)).thenReturn(cart);
+
+		CartModel result = cartService.addToCard(cart, code, 3);
+
+		assertEquals(1, result.getEntries().size());
+		assertEquals(5, existingEntry.getAmount());
+		assertEquals(new BigDecimal("12.50"), existingEntry.getTotal());
+		assertEquals(new BigDecimal("12.50"), result.getSubTotal());
+	}
+
+	@Test
+	@DisplayName("Add to cart consolidates prior duplicate entries for the same product")
+	public void addToCardCaseConsolidatesExistingDuplicateEntries() {
+		String code = "PR001";
+		ProductModel product = ProductModel.builder()
+				.id(7L)
+				.code(code)
+				.price(PriceModel.builder().price(1.0).build())
+				.build();
+		EntryModel firstEntry = EntryModel.builder().id(21L).amount(2).product(product).build();
+		EntryModel duplicateEntry = EntryModel.builder().id(22L).amount(1).product(product).build();
+		CartModel cart = CartModel.builder().id(CART_ID).build();
+		cart.addEntry(firstEntry);
+		cart.addEntry(duplicateEntry);
+		Mockito.when(productService.getProductByCode(code)).thenReturn(product);
+		Mockito.when(productService.getAvailableStock(product.getId())).thenReturn(5L);
+		Mockito.when(cartRepository.save(cart)).thenReturn(cart);
+
+		CartModel result = cartService.addToCard(cart, code, 2);
+
+		assertEquals(1, result.getEntries().size());
+		assertEquals(5, firstEntry.getAmount());
+		assertEquals(new BigDecimal("5.00"), firstEntry.getTotal());
+	}
+
+	@Test
+	@DisplayName("Add to cart creates a separate entry for a different product")
+	public void addToCardCaseDifferentProductCreatesNewEntry() {
+		String code = "PR002";
+		ProductModel existingProduct = ProductModel.builder()
+				.id(1L)
+				.code("PR001")
+				.price(PriceModel.builder().price(10.0).build())
+				.build();
+		ProductModel newProduct = ProductModel.builder()
+				.id(2L)
+				.code(code)
+				.price(PriceModel.builder().price(5.0).build())
+				.build();
+		CartModel cart = CartModel.builder().id(CART_ID).build();
+		cart.addEntry(EntryModel.builder().id(1L).amount(1).product(existingProduct).build());
+		Mockito.when(productService.getProductByCode(code)).thenReturn(newProduct);
+		Mockito.when(productService.getAvailableStock(newProduct.getId())).thenReturn(2L);
+		Mockito.when(cartRepository.save(cart)).thenReturn(cart);
+
+		CartModel result = cartService.addToCard(cart, code, 1);
+
+		assertEquals(2, result.getEntries().size());
+		assertTrue(result.getEntries().stream().anyMatch(entry -> entry.getProduct().getId().equals(1L)));
+		assertTrue(result.getEntries().stream().anyMatch(entry -> entry.getProduct().getId().equals(2L)));
+	}
+
+	@Test
+	@DisplayName("Add to cart rejects an accumulated quantity above available stock")
+	public void addToCardCaseAccumulatedQuantityExceedsStock() {
+		String code = "PR001";
+		ProductModel product = ProductModel.builder()
+				.id(7L)
+				.code(code)
+				.price(PriceModel.builder().price(2.5).build())
+				.build();
+		EntryModel existingEntry = EntryModel.builder().id(21L).amount(4).product(product).build();
+		CartModel cart = CartModel.builder().id(CART_ID).build();
+		cart.addEntry(existingEntry);
+		Mockito.when(productService.getProductByCode(code)).thenReturn(product);
+		Mockito.when(productService.getAvailableStock(product.getId())).thenReturn(5L);
+
+		assertThrows(InsufficientStockException.class, () -> cartService.addToCard(cart, code, 2));
+
+		assertEquals(4, existingEntry.getAmount());
+		assertEquals(1, cart.getEntries().size());
+		verify(cartRepository, never()).save(any(CartModel.class));
+	}
+
+	@Test
+	@DisplayName("Add to cart rejects a non-positive amount")
+	public void addToCardCaseNonPositiveAmountIsRejected() {
+		CartModel cart = CartModel.builder().id(CART_ID).build();
+
+		assertThrows(IllegalArgumentException.class, () -> cartService.addToCard(cart, "PR001", 0));
+
+		verify(productService, never()).getProductByCode(any());
 	}
 
 	@Test
@@ -257,15 +432,26 @@ public class DefaultCartServiceTest {
 	}
 
 	@Test
-	@DisplayName("Merge cart case moves entries from old cart and deletes it")
+	@DisplayName("Merge cart consolidates product entries and deletes the old cart")
 	public void mergeCartCaseMovesEntriesFromOldCartAndDeletesIt() {
 		CartModel currentCart = CartModel.builder().id(CART_ID).build();
 		CartModel oldCart = CartModel.builder().id(UUID.randomUUID()).build();
-		oldCart.addEntry(EntryModel.builder().id(1L).build());
+		ProductModel existingProduct = ProductModel.builder().id(1L).build();
+		ProductModel newProduct = ProductModel.builder().id(2L).build();
+		ProductModel anotherNewProduct = ProductModel.builder().id(3L).build();
+		EntryModel currentEntry = EntryModel.builder().id(1L).amount(2).product(existingProduct).build();
+		currentCart.addEntry(EntryModel.builder().id(4L).amount(1).product(existingProduct).build());
+		oldCart.addEntry(EntryModel.builder().id(2L).amount(3).product(existingProduct).build());
+		oldCart.addEntry(EntryModel.builder().id(3L).amount(1).product(newProduct).build());
+		oldCart.addEntry(EntryModel.builder().id(5L).amount(1).product(anotherNewProduct).build());
+		currentCart.addEntry(currentEntry);
 
 		cartService.mergeCart(currentCart, oldCart);
 
-		assertEquals(1, currentCart.getEntries().size());
+		assertEquals(3, currentCart.getEntries().size());
+		assertEquals(6, currentEntry.getAmount());
+		assertTrue(currentCart.getEntries().stream().anyMatch(entry -> entry.getProduct().getId().equals(2L)));
+		assertTrue(currentCart.getEntries().stream().anyMatch(entry -> entry.getProduct().getId().equals(3L)));
 		verify(cartRepository).delete(oldCart);
 	}
 
