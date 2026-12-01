@@ -7,6 +7,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.util.LinkedHashSet;
+import java.util.Set;
 import java.util.UUID;
 
 import org.junit.jupiter.api.DisplayName;
@@ -29,6 +31,7 @@ import com.app.core.entity.dto.cart.RequestAddToCartDTO;
 import com.app.core.entity.dto.cart.RequestRemoveEntryCartDTO;
 import com.app.core.entity.dto.cart.RequestUpdateEntryQuantityDTO;
 import com.app.core.entity.dto.cart.ResponseCartDTO;
+import com.app.core.entity.dto.entry.ResponseEntryDTO;
 import com.app.core.entity.model.CartModel;
 import com.app.core.exception.InsufficientStockException;
 import com.app.core.security.JwtAuthenticationFilter;
@@ -57,20 +60,35 @@ public class CartControllerTest {
 
 	private final ObjectMapper objectMapper = new ObjectMapper();
 
+	private ResponseCartDTO responseCartWithUnsortedEntries(UUID id) {
+		ResponseCartDTO dto = new ResponseCartDTO();
+		dto.setId(id);
+		Set<ResponseEntryDTO> entries = new LinkedHashSet<>();
+		for (Long entryId : new Long[] { 30L, 10L, 20L }) {
+			ResponseEntryDTO entry = new ResponseEntryDTO();
+			entry.setId(entryId);
+			entries.add(entry);
+		}
+		dto.setEntries(entries);
+		return dto;
+	}
+
 	@Test
 	@WithMockUser
 	@DisplayName("Get cart case found")
 	public void getCartCaseFound() throws Exception {
 		CartModel cart = CartModel.builder().id(cartId).build();
-		ResponseCartDTO dto = new ResponseCartDTO();
-		dto.setId(cartId);
+		ResponseCartDTO dto = responseCartWithUnsortedEntries(cartId);
 
 		Mockito.when(cartService.getCart(cartId.toString())).thenReturn(cart);
 		Mockito.when(modelMapper.map(cart, ResponseCartDTO.class)).thenReturn(dto);
 
 		mockMvc.perform(get(path.concat("/{id}"), cartId).accept(MediaType.APPLICATION_JSON))
 				.andExpect(status().isOk())
-				.andExpect(MockMvcResultMatchers.jsonPath("$.id").value(cartId.toString()));
+				.andExpect(MockMvcResultMatchers.jsonPath("$.id").value(cartId.toString()))
+				.andExpect(MockMvcResultMatchers.jsonPath("$.entries[0].id").value(30))
+				.andExpect(MockMvcResultMatchers.jsonPath("$.entries[1].id").value(20))
+				.andExpect(MockMvcResultMatchers.jsonPath("$.entries[2].id").value(10));
 	}
 
 	@Test
@@ -89,8 +107,7 @@ public class CartControllerTest {
 	public void addToCartCaseSuccess() throws Exception {
 		CartModel cart = CartModel.builder().id(cartId).build();
 		CartModel cartModified = CartModel.builder().id(cartId).build();
-		ResponseCartDTO dto = new ResponseCartDTO();
-		dto.setId(cartId);
+		ResponseCartDTO dto = responseCartWithUnsortedEntries(cartId);
 		RequestAddToCartDTO request = new RequestAddToCartDTO(2, "PR001");
 
 		Mockito.when(cartService.getCart(cartId.toString())).thenReturn(cart);
@@ -102,7 +119,10 @@ public class CartControllerTest {
 						.contentType(MediaType.APPLICATION_JSON)
 						.content(objectMapper.writeValueAsString(request)))
 				.andExpect(status().isOk())
-				.andExpect(MockMvcResultMatchers.jsonPath("$.id").value(cartId.toString()));
+				.andExpect(MockMvcResultMatchers.jsonPath("$.id").value(cartId.toString()))
+				.andExpect(MockMvcResultMatchers.jsonPath("$.entries[0].id").value(30))
+				.andExpect(MockMvcResultMatchers.jsonPath("$.entries[1].id").value(20))
+				.andExpect(MockMvcResultMatchers.jsonPath("$.entries[2].id").value(10));
 	}
 
 	@Test
@@ -129,8 +149,7 @@ public class CartControllerTest {
 	public void removeEntryCaseSuccess() throws Exception {
 		CartModel cart = CartModel.builder().id(cartId).build();
 		CartModel cartModified = CartModel.builder().id(cartId).build();
-		ResponseCartDTO dto = new ResponseCartDTO();
-		dto.setId(cartId);
+		ResponseCartDTO dto = responseCartWithUnsortedEntries(cartId);
 		RequestRemoveEntryCartDTO request = new RequestRemoveEntryCartDTO(1L);
 
 		Mockito.when(cartService.getCart(cartId.toString())).thenReturn(cart);
@@ -142,7 +161,10 @@ public class CartControllerTest {
 						.contentType(MediaType.APPLICATION_JSON)
 						.content(objectMapper.writeValueAsString(request)))
 				.andExpect(status().isOk())
-				.andExpect(MockMvcResultMatchers.jsonPath("$.id").value(cartId.toString()));
+				.andExpect(MockMvcResultMatchers.jsonPath("$.id").value(cartId.toString()))
+				.andExpect(MockMvcResultMatchers.jsonPath("$.entries[0].id").value(30))
+				.andExpect(MockMvcResultMatchers.jsonPath("$.entries[1].id").value(20))
+				.andExpect(MockMvcResultMatchers.jsonPath("$.entries[2].id").value(10));
 
 		Mockito.verify(cartService).validateIfExistsCartById(cartId.toString());
 	}
@@ -153,8 +175,7 @@ public class CartControllerTest {
 	public void updateEntryQuantityCaseSuccess() throws Exception {
 		CartModel cart = CartModel.builder().id(cartId).build();
 		CartModel cartModified = CartModel.builder().id(cartId).build();
-		ResponseCartDTO dto = new ResponseCartDTO();
-		dto.setId(cartId);
+		ResponseCartDTO dto = responseCartWithUnsortedEntries(cartId);
 		RequestUpdateEntryQuantityDTO request = new RequestUpdateEntryQuantityDTO(3);
 
 		Mockito.when(cartService.getCart(cartId.toString())).thenReturn(cart);
@@ -166,7 +187,10 @@ public class CartControllerTest {
 						.contentType(MediaType.APPLICATION_JSON)
 						.content(objectMapper.writeValueAsString(request)))
 				.andExpect(status().isOk())
-				.andExpect(MockMvcResultMatchers.jsonPath("$.id").value(cartId.toString()));
+				.andExpect(MockMvcResultMatchers.jsonPath("$.id").value(cartId.toString()))
+				.andExpect(MockMvcResultMatchers.jsonPath("$.entries[0].id").value(30))
+				.andExpect(MockMvcResultMatchers.jsonPath("$.entries[1].id").value(20))
+				.andExpect(MockMvcResultMatchers.jsonPath("$.entries[2].id").value(10));
 
 		Mockito.verify(cartService).validateIfExistsCartById(cartId.toString());
 	}

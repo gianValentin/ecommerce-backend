@@ -1,5 +1,9 @@
 package com.app.core.controller;
 
+import java.util.Comparator;
+import java.util.LinkedHashSet;
+import java.util.stream.Collectors;
+
 import org.modelmapper.ModelMapper;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -16,6 +20,7 @@ import com.app.core.entity.dto.cart.RequestAddToCartDTO;
 import com.app.core.entity.dto.cart.RequestRemoveEntryCartDTO;
 import com.app.core.entity.dto.cart.RequestUpdateEntryQuantityDTO;
 import com.app.core.entity.dto.cart.ResponseCartDTO;
+import com.app.core.entity.dto.entry.ResponseEntryDTO;
 import com.app.core.entity.model.CartModel;
 import com.app.core.service.CartService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -31,6 +36,18 @@ public class CartController {
 		
 	private final CartService cartService;
 	private final ModelMapper modelMapper;
+
+	private ResponseCartDTO mapCartResponse(CartModel cart) {
+		ResponseCartDTO dto = modelMapper.map(cart, ResponseCartDTO.class);
+		if (dto.getEntries() != null) {
+			dto.setEntries(dto.getEntries().stream()
+					.sorted(Comparator.comparing(
+							ResponseEntryDTO::getId,
+							Comparator.nullsLast(Comparator.reverseOrder())))
+					.collect(Collectors.toCollection(LinkedHashSet::new)));
+		}
+		return dto;
+	}
 	
 	@Operation(description = "Get cart endpoint", summary = "This is a summary for cart get  endpoint")
 	@GetMapping("/{id}")
@@ -40,7 +57,7 @@ public class CartController {
 		if(cart == null)
 			return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
 		
-		ResponseCartDTO dto = modelMapper.map(cart, ResponseCartDTO.class);
+		ResponseCartDTO dto = mapCartResponse(cart);
 		return ResponseEntity.status(HttpStatus.OK).body(dto);
 	}
 
@@ -55,7 +72,7 @@ public class CartController {
 		
 		CartModel cartModify = cartService.addToCard(cart, code, amount);
 		
-		ResponseCartDTO dto = modelMapper.map(cartModify, ResponseCartDTO.class);
+		ResponseCartDTO dto = mapCartResponse(cartModify);
 		return ResponseEntity.status(HttpStatus.OK).body(dto);
 	}
 	
@@ -72,7 +89,7 @@ public class CartController {
 		
 		CartModel cartModify = cartService.removeEntry(cart, entryId);
 		
-		ResponseCartDTO dto = modelMapper.map(cartModify, ResponseCartDTO.class);
+		ResponseCartDTO dto = mapCartResponse(cartModify);
 		return ResponseEntity.status(HttpStatus.OK).body(dto);
 	}	
 
@@ -90,7 +107,7 @@ public class CartController {
 		}
 		CartModel cartModified = cartService.updateEntryQuantity(cart, entryId, req.getAmount());
 
-		ResponseCartDTO dto = modelMapper.map(cartModified, ResponseCartDTO.class);
+		ResponseCartDTO dto = mapCartResponse(cartModified);
 		return ResponseEntity.status(HttpStatus.OK).body(dto);
 	}
 }
